@@ -1,6 +1,6 @@
 [package]
 name = "rgnutls"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Safe blocking TLS client and server bindings for GnuTLS"
@@ -10,6 +10,7 @@ license = "LGPL-2.1-or-later"
 
 [features]
 legacy-tls = []
+ssl = []
 
 [build-dependencies]
 bindgen = "0.73.2"

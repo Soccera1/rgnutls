@@ -4,10 +4,12 @@ use std::net::TcpStream;
 use std::ptr::{self, NonNull};
 use std::sync::{Arc, OnceLock};
 
-#[cfg(not(feature = "legacy-tls"))]
-const PRIORITIES: &CStr = c"-VERS-SSL3.0:-VERS-TLS1.0:-VERS-TLS1.1";
-#[cfg(feature = "legacy-tls")]
-const PRIORITIES: &CStr = c"-VERS-SSL3.0:+VERS-TLS1.1:+VERS-TLS1.0";
+const PRIORITIES: &CStr = match (cfg!(feature = "legacy-tls"), cfg!(feature = "ssl")) {
+    (false, false) => c"-VERS-SSL3.0:-VERS-TLS1.0:-VERS-TLS1.1",
+    (true, false) => c"-VERS-SSL3.0:+VERS-TLS1.1:+VERS-TLS1.0",
+    (false, true) => c"-VERS-TLS1.0:-VERS-TLS1.1:+VERS-SSL3.0",
+    (true, true) => c"+VERS-TLS1.1:+VERS-TLS1.0:+VERS-SSL3.0",
+};
 
 pub(crate) struct Credentials(NonNull<ffi::gnutls_certificate_credentials_st>);
 
@@ -145,6 +147,18 @@ mod tests {
     #[test]
     #[ignore = "requires a system GnuTLS policy that permits TLS 1.0 and 1.1"]
     fn legacy_tls_feature_controls_both_roles() {
+        let enabled = cfg!(feature = "legacy-tls");
+        check_protocol("TLS1.0", c"-VERS-ALL:+VERS-TLS1.0", enabled);
+        check_protocol("TLS1.1", c"-VERS-ALL:+VERS-TLS1.1", enabled);
+    }
+
+    #[test]
+    #[ignore = "requires GnuTLS built with SSL 3.0 and a system policy that permits it"]
+    fn ssl3_feature_controls_both_roles() {
+        check_protocol("SSL3.0", c"-VERS-ALL:+VERS-SSL3.0", cfg!(feature = "ssl"));
+    }
+
+    fn check_protocol(version: &str, priorities: &'static CStr, enabled: bool) {
         let client = ClientConfig::with_ca_pem(include_bytes!("../tests/fixtures/ca.pem")).unwrap();
         let server = ServerConfig::from_pem(
             include_bytes!("../tests/fixtures/serverAuth.pem"),
@@ -152,28 +166,23 @@ mod tests {
         )
         .unwrap();
 
-        for (version, priorities) in [
-            ("TLS1.0", c"-VERS-ALL:+VERS-TLS1.0"),
-            ("TLS1.1", c"-VERS-ALL:+VERS-TLS1.1"),
-        ] {
-            let (client_under_test, _) = handshake(
-                |socket| client.connect("localhost", socket),
-                |socket| TlsStream::accept(Arc::clone(&server.0), socket, priorities),
-            );
-            let (_, server_under_test) = handshake(
-                |socket| TlsStream::connect(Arc::clone(&client.0), "localhost", socket, priorities),
-                |socket| server.accept(socket),
-            );
+        let (client_under_test, _) = handshake(
+            |socket| client.connect("localhost", socket),
+            |socket| TlsStream::accept(Arc::clone(&server.0), socket, priorities),
+        );
+        let (_, server_under_test) = handshake(
+            |socket| TlsStream::connect(Arc::clone(&client.0), "localhost", socket, priorities),
+            |socket| server.accept(socket),
+        );
 
-            for (role, result) in [("client", client_under_test), ("server", server_under_test)] {
-                if cfg!(feature = "legacy-tls") {
-                    assert_eq!(result.unwrap().protocol_version(), Some(version), "{role}");
-                } else {
-                    assert!(
-                        result.is_err(),
-                        "{role} accepted {version} without the feature"
-                    );
-                }
+        for (role, result) in [("client", client_under_test), ("server", server_under_test)] {
+            if enabled {
+                assert_eq!(result.unwrap().protocol_version(), Some(version), "{role}");
+            } else {
+                assert!(
+                    result.is_err(),
+                    "{role} accepted {version} without the feature"
+                );
             }
         }
     }

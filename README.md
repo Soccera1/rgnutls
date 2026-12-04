@@ -73,3 +73,15 @@ cargo build --features legacy-tls
 
 When using `rgnutls` as a dependency, add `features = ["legacy-tls"]` to its
 dependency entry.
+
+### SSL 3.0
+
+Enable the separate `ssl` Cargo feature to allow SSL 3.0 for both clients and
+servers. SSL 3.0 is disabled by default and requires a GnuTLS build with
+`--enable-ssl3-support` and a system policy that permits it. The two compatibility
+features can be enabled independently. Clients still verify the server
+certificate and identity.
+
+```sh
+cargo build --features ssl
+```
