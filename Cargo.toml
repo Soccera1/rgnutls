@@ -1,0 +1,12 @@
+[package]
+name = "rgnutls"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Safe blocking TLS client and server bindings for GnuTLS"
+readme = "README.md"
+license-file = "LICENSE"
+
+[build-dependencies]
+bindgen = "0.73.2"
+pkg-config = "0.3"
