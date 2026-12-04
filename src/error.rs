@@ -1,7 +1,7 @@
 use crate::ffi;
 use std::{ffi::CStr, fmt, io};
 
-/// A TLS configuration, handshake, or shutdown failure.
+/// A GnuTLS operation or transport configuration failure.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {
@@ -11,6 +11,8 @@ pub enum Error {
     NoTrustAnchors,
     /// A prior record error made graceful shutdown unavailable.
     SessionFailed,
+    /// A socket could not be configured for the selected transport mode.
+    Transport(io::Error),
     /// GnuTLS returned a negative error code.
     GnuTls {
         /// The native operation that failed.
@@ -23,6 +25,17 @@ pub enum Error {
 }
 
 impl Error {
+    /// Whether the linked GnuTLS build reports that an operation is unavailable.
+    pub fn is_unsupported(&self) -> bool {
+        matches!(
+            self,
+            Self::GnuTls {
+                code: ffi::GNUTLS_E_UNIMPLEMENTED_FEATURE,
+                ..
+            }
+        )
+    }
+
     pub(crate) fn native(operation: &'static str, code: i32) -> Self {
         Self::GnuTls {
             operation,
@@ -56,6 +69,7 @@ impl fmt::Display for Error {
             Self::InvalidInput(reason) => f.write_str(reason),
             Self::NoTrustAnchors => f.write_str("no trusted CA certificates were loaded"),
             Self::SessionFailed => f.write_str("TLS session has failed"),
+            Self::Transport(error) => write!(f, "configure TLS transport: {error}"),
             Self::GnuTls {
                 operation,
                 code,
@@ -73,4 +87,11 @@ impl fmt::Display for Error {
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Transport(error) => Some(error),
+            _ => None,
+        }
+    }
+}

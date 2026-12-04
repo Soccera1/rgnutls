@@ -1,7 +1,7 @@
 # rgnutls
 
-`rgnutls` provides safe Rust bindings for blocking TLS over TCP on Unix. Cargo
-uses bindgen to generate the private FFI from the installed GnuTLS headers.
+`rgnutls` provides safe Rust bindings for GnuTLS on Unix. Cargo uses bindgen to
+generate the private FFI from the installed GnuTLS headers.
 
 ## Build requirements
 
@@ -60,6 +60,26 @@ GnuTLS policy.
 Record errors end the session, including socket timeouts and would-block errors.
 `TlsStream::close` sends a TLS close notification. Dropping a stream releases
 its resources without performing network I/O.
+
+## Additional APIs
+
+- **TLS settings and session metadata** via `with_alpn`, `with_priority_options`,
+  `alpn_protocol`, `cipher_suite`, `peer_certificates_der`, `stapled_ocsp_der`, and
+  `export_keying_material`.
+- **Authentication** via mutual TLS, server certificate selection using SNI,
+  and external pre-shared keys in the `psk` module.
+- **Session resumption** via `with_session_tickets`, `connect_resumable`, and
+  `take_resumption`. This API uses blocking TCP with server authentication.
+- **Other transports** via connected-UDP DTLS, custom blocking byte transports,
+  and nonblocking TCP driven by `Handshake::advance` and socket readiness.
+- **Standalone operations** in `algorithms`, `crypto`, `keys`, `x509`, `ocsp`,
+  and `containers`, including hashes, HMAC, HKDF, PBKDF2, AEAD, signatures,
+  certificate chain validation, certificate signing requests, revocation lists,
+  OCSP requests, and PKCS#7 and PKCS#12 import.
+- **PKCS#11** token discovery, certificate import, and token-backed server
+  identities with the `pkcs11` Cargo feature and a compatible GnuTLS build.
+- **HPKE** key derivation, encapsulation, encryption, and key export with the
+  `hpke` Cargo feature and GnuTLS 3.8.13 or newer built with `--enable-hpke`.
 
 ## Legacy TLS
 
