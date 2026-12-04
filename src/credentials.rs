@@ -1,7 +1,13 @@
 use crate::{Error, TlsStream, ffi};
+use std::ffi::CStr;
 use std::net::TcpStream;
 use std::ptr::{self, NonNull};
 use std::sync::{Arc, OnceLock};
+
+#[cfg(not(feature = "legacy-tls"))]
+const PRIORITIES: &CStr = c"-VERS-SSL3.0:-VERS-TLS1.0:-VERS-TLS1.1";
+#[cfg(feature = "legacy-tls")]
+const PRIORITIES: &CStr = c"-VERS-SSL3.0:+VERS-TLS1.1:+VERS-TLS1.0";
 
 pub(crate) struct Credentials(NonNull<ffi::gnutls_certificate_credentials_st>);
 
@@ -79,7 +85,7 @@ impl ClientConfig {
     /// names) or an IP address. The handshake verifies the certificate chain, identity,
     /// and TLS server purpose.
     pub fn connect(&self, server_name: &str, socket: TcpStream) -> Result<TlsStream, Error> {
-        TlsStream::connect(Arc::clone(&self.0), server_name, socket)
+        TlsStream::connect(Arc::clone(&self.0), server_name, socket, PRIORITIES)
     }
 }
 
@@ -111,7 +117,7 @@ impl ServerConfig {
 
     /// Perform a blocking TLS server handshake over an accepted TCP socket.
     pub fn accept(&self, socket: TcpStream) -> Result<TlsStream, Error> {
-        TlsStream::accept(Arc::clone(&self.0), socket)
+        TlsStream::accept(Arc::clone(&self.0), socket, PRIORITIES)
     }
 }
 
@@ -127,4 +133,70 @@ fn datum(bytes: &[u8]) -> Result<ffi::gnutls_datum_t, Error> {
             .try_into()
             .map_err(|_| Error::InvalidInput("PEM input exceeds the GnuTLS size limit"))?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+    use std::thread;
+    use std::time::Duration;
+
+    #[test]
+    #[ignore = "requires a system GnuTLS policy that permits TLS 1.0 and 1.1"]
+    fn legacy_tls_feature_controls_both_roles() {
+        let client = ClientConfig::with_ca_pem(include_bytes!("../tests/fixtures/ca.pem")).unwrap();
+        let server = ServerConfig::from_pem(
+            include_bytes!("../tests/fixtures/serverAuth.pem"),
+            include_bytes!("../tests/fixtures/server-key.pem"),
+        )
+        .unwrap();
+
+        for (version, priorities) in [
+            ("TLS1.0", c"-VERS-ALL:+VERS-TLS1.0"),
+            ("TLS1.1", c"-VERS-ALL:+VERS-TLS1.1"),
+        ] {
+            let (client_under_test, _) = handshake(
+                |socket| client.connect("localhost", socket),
+                |socket| TlsStream::accept(Arc::clone(&server.0), socket, priorities),
+            );
+            let (_, server_under_test) = handshake(
+                |socket| TlsStream::connect(Arc::clone(&client.0), "localhost", socket, priorities),
+                |socket| server.accept(socket),
+            );
+
+            for (role, result) in [("client", client_under_test), ("server", server_under_test)] {
+                if cfg!(feature = "legacy-tls") {
+                    assert_eq!(result.unwrap().protocol_version(), Some(version), "{role}");
+                } else {
+                    assert!(
+                        result.is_err(),
+                        "{role} accepted {version} without the feature"
+                    );
+                }
+            }
+        }
+    }
+
+    fn handshake(
+        client: impl FnOnce(TcpStream) -> Result<TlsStream, Error>,
+        server: impl FnOnce(TcpStream) -> Result<TlsStream, Error> + Send,
+    ) -> (Result<TlsStream, Error>, Result<TlsStream, Error>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let client_socket = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (server_socket, _) = listener.accept().unwrap();
+        for socket in [&client_socket, &server_socket] {
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            socket
+                .set_write_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+        }
+        thread::scope(|scope| {
+            let worker = scope.spawn(|| server(server_socket));
+            let client = client(client_socket);
+            (client, worker.join().unwrap())
+        })
+    }
 }

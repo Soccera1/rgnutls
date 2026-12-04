@@ -55,7 +55,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Pass a connected blocking TCP socket to `connect` or `accept`. Both methods
 complete the handshake before returning a `TlsStream` that implements `Read`
-and `Write`. TLS 1.2 and newer are permitted subject to the system GnuTLS policy.
+and `Write`. By default, TLS 1.2 and newer are permitted subject to the system
+GnuTLS policy.
 Record errors end the session, including socket timeouts and would-block errors.
 `TlsStream::close` sends a TLS close notification. Dropping a stream releases
 its resources without performing network I/O.
+
+## Legacy TLS
+
+Enable the `legacy-tls` Cargo feature to allow TLS 1.0 and 1.1 in both client
+and server handshakes. The feature is disabled by default. System GnuTLS policy
+still applies, and clients continue to verify server certificates and identities.
+
+```sh
+cargo build --features legacy-tls
+```
+
+When using `rgnutls` as a dependency, add `features = ["legacy-tls"]` to its
+dependency entry.

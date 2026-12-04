@@ -30,9 +30,10 @@ impl TlsStream {
         credentials: Arc<Credentials>,
         server_name: &str,
         socket: TcpStream,
+        priorities: &'static CStr,
     ) -> Result<Self, Error> {
         let (name, ip) = identity(server_name)?;
-        let mut stream = Self::new(ffi::GNUTLS_CLIENT, credentials, socket)?;
+        let mut stream = Self::new(ffi::GNUTLS_CLIENT, credentials, socket, priorities)?;
         let verification = Verification::new(name, ip);
 
         if ip.is_none() {
@@ -57,13 +58,22 @@ impl TlsStream {
         Ok(stream)
     }
 
-    pub(crate) fn accept(credentials: Arc<Credentials>, socket: TcpStream) -> Result<Self, Error> {
-        let mut stream = Self::new(ffi::GNUTLS_SERVER, credentials, socket)?;
+    pub(crate) fn accept(
+        credentials: Arc<Credentials>,
+        socket: TcpStream,
+        priorities: &'static CStr,
+    ) -> Result<Self, Error> {
+        let mut stream = Self::new(ffi::GNUTLS_SERVER, credentials, socket, priorities)?;
         stream.handshake()?;
         Ok(stream)
     }
 
-    fn new(role: u32, credentials: Arc<Credentials>, socket: TcpStream) -> Result<Self, Error> {
+    fn new(
+        role: u32,
+        credentials: Arc<Credentials>,
+        socket: TcpStream,
+        priorities: &'static CStr,
+    ) -> Result<Self, Error> {
         let mut session = ptr::null_mut();
         let flags = role | ffi::GNUTLS_NO_SIGNAL | ffi::GNUTLS_NO_TICKETS;
         // SAFETY: Credentials construction initialized GnuTLS. session is a valid out pointer.
@@ -85,7 +95,7 @@ impl TlsStream {
         let result = unsafe {
             ffi::gnutls_set_default_priority_append(
                 session.as_ptr(),
-                c"-VERS-SSL3.0:-VERS-TLS1.0:-VERS-TLS1.1".as_ptr(),
+                priorities.as_ptr(),
                 ptr::null_mut(),
                 0,
             )
