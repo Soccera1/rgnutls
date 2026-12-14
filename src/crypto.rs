@@ -1,4 +1,40 @@
 //! Standalone hashing, message authentication, randomness, and encryption.
+//!
+//! Use [`Digest::hash`] for a complete message or [`Hmac::authenticate`]
+//! for a keyed tag. Both take the entire input in one call.
+//!
+//! ```rust
+//! use rgnutls::crypto::Digest;
+//!
+//! let sha = Digest::from_name("SHA256")?;
+//! assert_eq!(sha.hash(b"message")?.len(), 32);
+//! # Ok::<(), rgnutls::Error>(())
+//! ```
+//!
+//! For key derivation, pass the output of [`Hmac::hkdf_extract`] to
+//! [`Hmac::hkdf_expand`] with the application context and destination buffer.
+//! [`Hmac::pbkdf2`] accepts a nonzero iteration count.
+//!
+//! # Authenticated encryption
+//!
+//! [`Aead::seal`] appends a 16-byte tag. Keep the 12-byte nonce and any
+//! associated data available for [`Aead::open`]. Associated data is authenticated
+//! but remains outside the ciphertext. This example generates a fresh key for
+//! one message. For multiple messages, use a distinct nonce for every seal
+//! under the same key.
+//!
+//! ```rust
+//! use rgnutls::crypto::{Aead, AeadAlgorithm, RandomLevel, random};
+//!
+//! let mut key = [0; 32];
+//! random(RandomLevel::Key, &mut key)?;
+//! let mut cipher = Aead::new(AeadAlgorithm::Aes256Gcm, &key)?;
+//! let nonce = [0; 12];
+//! let sealed = cipher.seal(&nonce, b"header", b"message")?;
+//! assert_eq!(cipher.open(&nonce, b"header", &sealed)?, b"message");
+//! assert!(cipher.open(&nonce, b"changed", &sealed).is_err());
+//! # Ok::<(), rgnutls::Error>(())
+//! ```
 
 use crate::{
     Error,

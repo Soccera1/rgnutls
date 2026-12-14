@@ -54,7 +54,7 @@ impl Transport {
     }
 }
 
-/// An established TLS connection over a blocking TCP socket.
+/// An established TLS connection over a blocking TCP socket or custom byte stream.
 ///
 /// Record I/O errors make the stream unusable. This includes a socket timeout or
 /// a would-block result. A clean TLS shutdown by the peer ends the read side.
@@ -694,6 +694,11 @@ pub enum IoDirection {
 }
 
 /// A TCP TLS handshake that can be driven by a readiness loop.
+///
+/// Create this with [`crate::ClientConfig::start_connect`] or
+/// [`crate::ServerConfig::start_accept`]. Call [`Self::advance`] immediately.
+/// On [`HandshakeProgress::Pending`], use [`AsFd::as_fd`] on the returned
+/// handshake to wait for the requested readiness before advancing again.
 pub struct Handshake {
     stream: TlsStream,
     require_alpn: bool,

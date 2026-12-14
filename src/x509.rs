@@ -1,4 +1,30 @@
 //! Owned X.509 certificates and certificate inspection.
+//!
+//! [`Certificate::import`] parses one certificate. Use [`TrustList::import`]
+//! to load a CA bundle and optional revocation list in the same encoding.
+//! Pass a nonempty chain to [`TrustList::verify_chain`], leaf first.
+//!
+//! A successful call can return an invalid chain. Inspect [`VerificationStatus::is_valid`]
+//! before accepting the result. [`VerificationStatus::bits`] exposes the native flags.
+//! Chain verification leaves identity and purpose checks to the caller.
+//! For a TLS server connection, [`crate::ClientConfig::connect`] performs all three.
+//!
+//! ```rust
+//! use rgnutls::x509::{Certificate, Encoding, TrustList};
+//!
+//! fn trusted_leaf(ca: &[u8], leaf: &[u8]) -> Result<bool, rgnutls::Error> {
+//!     let trust = TrustList::import(ca, None, Encoding::Pem)?;
+//!     let cert = Certificate::import(leaf, Encoding::Der)?;
+//!     Ok(trust.verify_chain(&[&cert])?.is_valid())
+//! }
+//! ```
+//!
+//! When inspecting a [`RevocationList`] separately, check the status
+//! from [`RevocationList::verify`] before relying on [`RevocationList::lists`].
+//!
+//! For enrollment, [`CertificateRequest::sign`] builds a request from a
+//! distinguished name and private key. [`CertificateRequest::verify_signature`]
+//! checks a request's signature independently of any issuance decision.
 
 use crate::{
     Error, credentials::datum, crypto::Digest, ffi, initialize, keys::PrivateKey,

@@ -1,4 +1,7 @@
+// Point the README link at the embedded guide when rendered by rustdoc.
+#![doc = "[guide]: #user-guide\n"]
 #![doc = include_str!("../README.md")]
+#![doc = include_str!("../docs/guide.md")]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 

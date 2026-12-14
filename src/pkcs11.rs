@@ -1,4 +1,10 @@
 //! Token discovery and certificate loading for GnuTLS PKCS#11 providers.
+//!
+//! Enable the `pkcs11` feature with a GnuTLS build that supports PKCS#11.
+//! [`token_urls`] enumerates configured tokens. To load an individual certificate,
+//! supply a certificate object URI to [`import_certificate`]. For a TLS server,
+//! pass the certificate and matching private key object URIs to
+//! [`crate::ServerConfig::from_pkcs11`].
 
 use crate::{Error, ffi, initialize, native, x509::Certificate};
 use std::ffi::{CStr, CString};

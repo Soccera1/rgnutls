@@ -85,6 +85,14 @@ impl Drop for Credentials {
 }
 
 /// Reusable trust configuration for TLS clients.
+///
+/// Start with [`Self::with_system_trust`] for system roots or [`Self::with_ca_pem`]
+/// for a private CA bundle. The latter loads only the supplied anchors.
+/// For mutual TLS, choose [`Self::with_system_trust_and_identity_pem`] or
+/// [`Self::with_ca_and_identity_pem`] and supply a leaf-first chain and key.
+///
+/// Reuse the configuration across connections. Clones share credentials,
+/// including the identity used to scope [`Resumption`] tickets.
 #[derive(Clone)]
 pub struct ClientConfig {
     credentials: Arc<Credentials>,
@@ -176,6 +184,15 @@ impl ClientConfig {
     }
 
     /// Connect with session tickets enabled, optionally attempting to resume a previous session.
+    ///
+    /// Pass `None` on the first call. After reading the server's response, call
+    /// [`TlsStream::take_resumption`] and pass its result to a subsequent call.
+    /// Check [`TlsStream::is_resumed`] to distinguish resumption from a full handshake.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidInput`] if the ticket's server name, credentials,
+    /// ALPN settings or priority options differ from those of this connection.
     pub fn connect_resumable(
         &self,
         server_name: &str,
@@ -235,6 +252,11 @@ impl ClientConfig {
 }
 
 /// Reusable certificate and private key for TLS servers.
+///
+/// Use [`Self::from_pem`] for a single identity, [`Self::from_identities_pem`]
+/// for SNI selection, or [`Self::with_client_ca_pem`] to require client
+/// authentication. Each call to [`Self::accept`] handles one connected socket.
+/// Clones share credentials and any configured ticket key.
 #[derive(Clone)]
 pub struct ServerConfig {
     credentials: Arc<Credentials>,

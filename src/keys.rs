@@ -1,4 +1,26 @@
 //! Standalone public keys, private keys, and digital signatures.
+//!
+//! Select a [`SignatureAlgorithm`] compatible with the key. Both signing and
+//! verification take the original message bytes. A signature mismatch yields
+//! `Ok(false)`. Propagate errors separately from that result.
+//!
+//! ```rust
+//! use rgnutls::keys::{PrivateKey, SignatureAlgorithm};
+//! use rgnutls::x509::Encoding;
+//!
+//! fn sign_message(pem: &[u8], message: &[u8]) -> Result<Vec<u8>, rgnutls::Error> {
+//!     let mut key = PrivateKey::import(pem, Encoding::Pem, None)?;
+//!     let algorithm = SignatureAlgorithm::from_name("ECDSA-SHA256")?;
+//!     let signature = key.sign(algorithm, message)?;
+//!     assert!(key.public_key()?.verify(algorithm, message, &signature)?);
+//!     Ok(signature)
+//! }
+//! ```
+//!
+//! For verification with a peer's key, use [`PublicKey::import`] for a
+//! SubjectPublicKeyInfo or [`PublicKey::from_certificate`] for an X.509
+//! certificate. Establish trust in the key separately, for example through
+//! [`crate::x509::TrustList`].
 
 use crate::{
     Error,

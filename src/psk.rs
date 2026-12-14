@@ -1,4 +1,13 @@
 //! TLS authentication using external pre-shared keys.
+//!
+//! Both peers use a connected blocking TCP socket. Configure [`ClientConfig::new`]
+//! with the identity and raw key bytes. For [`ServerConfig::from_file`], encode
+//! the key in hexadecimal after the identity and a colon. The server reads
+//! the file during handshakes, so keep it private and accessible for the
+//! configuration's lifetime.
+//!
+//! After [`ServerConfig::accept`], use [`crate::TlsStream::psk_identity`] to
+//! retrieve the authenticated identity for application authorization.
 
 use crate::{
     Error, TlsStream,

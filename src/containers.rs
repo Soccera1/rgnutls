@@ -1,4 +1,12 @@
 //! PKCS#7 certificate containers and PKCS#12 key archives.
+//!
+//! Use [`Pkcs7::certificates`] to extract owned X.509 certificates. Select
+//! trust anchors independently and validate the intended leaf and intermediates
+//! with [`crate::x509::TrustList`].
+//!
+//! [`Pkcs12::import`] parses an archive. [`Pkcs12::verify_mac`] returns
+//! `Ok(false)` if the MAC check fails. To configure a TLS server directly
+//! from the original archive bytes, use [`crate::ServerConfig::from_pkcs12`].
 
 use crate::{
     Error,

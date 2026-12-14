@@ -1,4 +1,25 @@
 //! OCSP request construction and response inspection.
+//!
+//! Build a [`Request`] with one or more leaf and issuer pairs. The caller
+//! transports the exported request to the responder.
+//!
+//! ```rust
+//! use rgnutls::{crypto::Digest, ocsp::Request, x509::Certificate};
+//!
+//! fn request_der(leaf: &Certificate, issuer: &Certificate) -> Result<Vec<u8>, rgnutls::Error> {
+//!     let mut request = Request::new()?;
+//!     request.add_certificate(leaf, issuer, Digest::from_name("SHA256")?)?;
+//!     request.randomize_nonce()?;
+//!     request.export_der()
+//! }
+//! ```
+//!
+//! For a stapled response, pass the bytes from [`crate::TlsStream::stapled_ocsp_der`]
+//! to [`Response::import`] with [`Encoding::Der`]. [`Response::status`] reports
+//! the responder's protocol status. A successful response alone says nothing
+//! about whether the certificate is revoked. The signature flags and indexed
+//! certificate match are separate checks. This API does not provide a complete
+//! freshness or revocation decision.
 
 use crate::{
     Error,

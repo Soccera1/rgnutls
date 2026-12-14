@@ -1,4 +1,21 @@
 //! Hybrid Public Key Encryption (RFC 9180).
+//!
+//! Enable the `hpke` feature with GnuTLS 3.8.13 or later built with
+//! `--enable-hpke`. Both peers must agree on a [`Suite`], application context
+//! and [`Authentication`] settings.
+//!
+//! 1. Obtain the recipient public key. [`Kem::derive_keypair`] derives a
+//!    reproducible pair from secret input material.
+//! 2. Call [`Suite::encapsulate`] and deliver the returned encapsulated key to
+//!    the recipient. Keep the [`Sender`] for subsequent messages.
+//! 3. Use [`Suite::decapsulate`] with the recipient private key and the same
+//!    context to create a [`Receiver`].
+//! 4. Pair each [`Sender::seal`] with [`Receiver::open`] in sequence and supply
+//!    identical associated data at both ends.
+//!
+//! For sender authentication, supply the sender's private key at encapsulation
+//! and its trusted public key at decapsulation. If using a pre-shared key,
+//! both peers supply the same key and identifier.
 
 use crate::{
     Error,
